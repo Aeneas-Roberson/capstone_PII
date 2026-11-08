@@ -1,0 +1,44 @@
+# Settings for the 100,000-person corpus that the 500 study profiles are sampled from.
+# Changing anything here changes every profile, so the checksums will no longer match.
+
+[generation]
+entries = 100000
+seed = 42
+reference_date = 2026-09-06
+
+[population]
+female_name_probability = 0.5
+unit_probability = 0.35
+unit_patterns = ["[0-9]{1,3}", "[0-9]{1,2}[A-Z]", "[A-Z][0-9]{1,2}"]
+unit_pattern_weights = [6, 3, 1]
+name_overrides = { "mcmillen" = "McMillen", "mcdonald" = "McDonald" }
+
+[population.medical_records]
+patterns = ["[0-9]{8,10}", "[A-Z]{2}[0-9]{7,9}", "[A-Z0-9]{9,12}", "MRN[A-Z0-9]{8}"]
+weights = [4, 3, 2, 1]
+
+[population.insurance_members]
+patterns = ["[0-9]{9,12}", "[A-Z]{3}[0-9]{8,10}", "[A-Z0-9]{10,13}", "H[A-Z0-9]{11}"]
+weights = [3, 3, 3, 1]
+
+[population.usernames]
+styles = ["first_last", "initial_last", "name_digits", "random_alphanumeric", "word_pair"]
+weights = [3, 2, 2, 2, 1]
+minimum_length = 6
+maximum_length = 24
+suffix_digits = 4
+name_suffix_probability = 0.65
+words = ["cedar", "river", "silver", "maple", "orbit", "cobalt", "meadow", "summit", "amber", "harbor"]
+
+[population.finance]
+brands = ["visa", "mastercard", "amex", "discover"]
+brand_weights = [1, 1, 1, 1]
+account_min_digits = 8
+account_max_digits = 17
+expiry_min_months = 1
+expiry_max_months = 48
+
+[population.issuers]
+banks = ["Capstone Sample Bank A", "Capstone Sample Bank B", "Capstone Sample Bank C"]
+medical_providers = ["Capstone Sample Medical Center A", "Capstone Sample Medical Center B", "Capstone Sample Medical Center C"]
+health_insurers = ["Capstone Sample Health Plan A", "Capstone Sample Health Plan B", "Capstone Sample Health Plan C"]
