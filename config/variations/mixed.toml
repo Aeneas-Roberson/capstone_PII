@@ -1,0 +1,129 @@
+# Text variation for the generated records.
+#
+#   python -m pii.build          (builds every file in config/variations/)
+#
+# Writes a varied copy of every record set to output/records/<name>/. The clean records are not touched.
+# Copy this file with a new `name` to add another set (one category at a time, a higher rate, ...).
+#
+# Each section applies to one kind of value. A value is changed with probability `rate`, and the
+# variant is drawn using the `variants` weights (0 turns a variant off, rate = 0 turns the section off).
+# A changed value keeps the original in the answer key (`canonical`), and its offsets point at the
+# new text.
+#
+# Structured fields (headers, tables, lab blocks) are printed by software, so by default each
+# document gets one choice per category: every structured date in a document has the same format.
+# The clinicians' notes are typed by people, so each mention there is drawn on its own.
+
+name = "mixed"                    # output folder: output/records/<name>/
+seed = 20261105
+
+[scope]
+structured = "document"           # "document" (one choice per document and category) or "occurrence"
+narrative = "occurrence"
+structured_rate_multiplier = 1.0  # scales every `rate` for structured fields
+narrative_rate_multiplier = 1.0   # ... and for values inside note text
+
+# ------------------------------------------------------------------ personal values
+
+[person_name]                     # "Daleyza Tibbetts", also first or last name alone
+rate = 0.25
+roles = ["patient", "family", "clinician"]   # which people (clinician = doctors' names)
+[person_name.variants]
+lowercase = 2                     # daleyza tibbetts
+uppercase = 3                     # DALEYZA TIBBETTS
+one_lowercase = 1                 # daleyza Tibbetts
+last_first = 2                    # Tibbetts, Daleyza
+last_first_upper = 1              # TIBBETTS, DALEYZA  (common in lab and billing systems)
+initial_first = 1                 # D. Tibbetts
+typo = 2                          # Daleyza Tibbets   (one slip: dropped, doubled, swapped or neighboring key)
+extra_space = 1                   # Daleyza  Tibbetts
+
+[phone]                           # canonical 720-247-6550
+rate = 0.5
+[phone.variants]
+paren = 4                         # (720) 247-6550
+paren_nospace = 1                 # (720)247-6550
+dots = 2                          # 720.247.6550
+digits_only = 2                   # 7202476550
+spaces = 2                        # 720 247 6550
+plus_one = 1                      # +1 720-247-6550
+one_dash = 1                      # 1-720-247-6550
+extension = 0.5                   # 720-247-6550 x214  (adds an extension)
+
+[date]                            # encounter, document and clinical dates (only full day-month-year dates are changed)
+rate = 0.4
+[date.variants]
+us_nopad = 2                      # 8/8/2023 for 08/08/2023
+us_short_year = 2                 # 08/08/23
+us_dash = 2                       # 08-08-2023
+eu_slash = 2                      # day first: 25/08/2023 (ambiguous when the day is 12 or less)
+eu_dot = 1                        # 25.08.2023
+eu_dash = 1                       # 25-08-2023
+iso = 2                           # 2023-08-25
+long = 1                          # August 8, 2023
+abbrev = 1                        # Aug 8, 2023
+day_month = 1                     # 25 August 2023
+military = 1                      # 25AUG2023
+
+[date_of_birth]                   # same variant names as [date]
+rate = 0.4
+[date_of_birth.variants]
+us_nopad = 2
+us_short_year = 1
+us_dash = 2
+eu_slash = 2
+eu_dot = 1
+eu_dash = 1
+iso = 2
+long = 1
+abbrev = 1
+day_month = 1
+military = 1
+
+[email]                           # d_tibbetts@gmail.com
+rate = 0.15
+[email.variants]
+uppercase = 1                     # D_TIBBETTS@GMAIL.COM
+capitalized = 2                   # D_Tibbetts@Gmail.com
+obfuscated_at = 1                 # d_tibbetts [at] gmail.com
+spaced_at = 1                     # d_tibbetts @ gmail.com
+
+[street_address]                  # 1234 Corwin Parkway Apt 5, Denver, CO 80219
+rate = 0.3
+[street_address.variants]
+abbreviate = 4                    # 1234 Corwin Pkwy Apt 5, ...
+abbreviate_dot = 2                # 1234 Corwin Pkwy. Apt 5, ...
+uppercase = 2                     # 1234 CORWIN PARKWAY APT 5, DENVER, CO 80219
+no_commas = 2                     # 1234 Corwin Parkway Apt 5 Denver CO 80219
+line_break = 1                    # street on one line, city/state/ZIP on the next
+unit_hash = 1                     # Apt 5 -> #5 (unchanged when there is no unit)
+state_name = 1                    # CO -> Colorado
+
+[mrn]                             # 97784150
+rate = 0.3
+[mrn.variants]
+dashed = 2                        # 9778-4150
+spaced = 1                        # 9778 4150
+prefixed = 1                      # LH97784150
+leading_zeros = 1                 # 0097784150
+
+# ------------------------------------------------------------------ labels and prose
+
+[labels]                          # labels of structured fields ("DOB:", "MRN:", ...); hotword-based detection depends on them
+rate = 0.3
+[labels.alternatives]
+"DOB" = ["D.O.B.", "Date of Birth", "Birth Date", "DOB"]
+"MRN" = ["MR#", "Med Rec #", "Medical Record #", "Patient ID"]
+"Patient" = ["Pt", "Patient Name", "Name"]
+"Patient Name" = ["Name", "Pt Name", "Patient"]
+"Phone" = ["Ph", "Tel", "Telephone"]
+"Email" = ["E-mail", "Email Address"]
+"Home Address" = ["Address", "Addr", "Residence"]
+
+[noise]                           # prose of the clinicians' notes only (lab and header text keeps its layout)
+extra_space = 0.01                # chance each space is doubled
+typo = 0.004                      # chance each word of 4+ letters gets one slip
+no_space_after_comma = 0.05       # chance each ", " loses its space
+
+[ocr]                             # character confusions as from a bad scan, applied after everything above
+rate = 0.02                       # chance a personal value gets one confusion (0->O, 1->l, 5->S, rn->m, ...)
