@@ -1,0 +1,27 @@
+# Google Cloud Sensitive Data Protection (DLP API) settings used by pii.sdp.
+# The project comes from $GOOGLE_CLOUD_PROJECT, or from `gcloud config get-value project`.
+
+location = "global"
+workers = 6               # requests in flight at once
+max_attempts = 6          # retries on 429/5xx, with exponential backoff (2, 4, ... 64 s)
+
+[inspect]
+min_likelihood = "POSSIBLE"
+info_types = [
+    "PERSON_NAME", "FIRST_NAME", "LAST_NAME", "STREET_ADDRESS", "LOCATION", "PHONE_NUMBER",
+    "EMAIL_ADDRESS", "PASSPORT", "US_PASSPORT", "DATE", "DATE_OF_BIRTH", "US_STATE", "DOMAIN_NAME",
+    "URL", "ORGANIZATION_NAME", "CREDIT_CARD_NUMBER", "VEHICLE_IDENTIFICATION_NUMBER",
+    "US_DRIVERS_LICENSE_NUMBER",
+]
+
+# Google has no built-in detector for medical record numbers. Uncomment to add a regex detector
+# that is boosted to VERY_LIKELY when "MRN" or "medical record" is just before the number.
+# [inspect.mrn]
+# pattern = '\b\d{8}\b'
+# hotword = '(?i)\b(MRN|medical record)'
+# window = 25
+
+[tokenize]
+# Nested detectors (FIRST_NAME inside PERSON_NAME, DOMAIN_NAME inside EMAIL_ADDRESS) would each get
+# their own token and break re-identification, so tokenization uses only types that do not nest.
+info_types = ["PERSON_NAME", "STREET_ADDRESS", "PHONE_NUMBER", "EMAIL_ADDRESS", "DATE_OF_BIRTH"]
