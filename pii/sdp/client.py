@@ -8,6 +8,7 @@ import base64
 import json
 import os
 import subprocess
+import threading
 import time
 import tomllib
 import urllib.error
@@ -41,9 +42,17 @@ class Client:
             raise SystemExit('set GOOGLE_CLOUD_PROJECT or run `gcloud config set project <id>`')
         self.base = f"https://dlp.googleapis.com/v2/projects/{self.project}/locations/{SETTINGS['location']}"
         self.token = gcloud('auth', 'print-access-token')
+        self.refreshing = threading.Lock()
+
+    def refresh(self, stale):
+        """Access tokens last about an hour. Several threads can notice at once; one fetches."""
+        with self.refreshing:
+            if self.token == stale:
+                self.token = gcloud('auth', 'print-access-token')
 
     def call(self, method, body):
-        """POST to content:<method>. Returns {'ok', 'response' or 'error', 'attempts', 'bytes'}."""
+        """POST to content:<method>, or to a full method such as image:redact. Returns {'ok', 'response' or 'error', 'attempts', 'bytes'}."""
+        path = method if ':' in method else f'content:{method}'
         data = json.dumps(body).encode()
         result = {'ok': False, 'bytes': len(data), 'attempts': 0}
         if len(data) > REQUEST_LIMIT:
@@ -51,8 +60,9 @@ class Client:
             return result
         for attempt in range(1, SETTINGS['max_attempts'] + 1):
             result['attempts'] = attempt
-            request = urllib.request.Request(f'{self.base}/content:{method}', data=data, headers={
-                'Authorization': f'Bearer {self.token}', 'x-goog-user-project': self.project,
+            token = self.token
+            request = urllib.request.Request(f'{self.base}/{path}', data=data, headers={
+                'Authorization': f'Bearer {token}', 'x-goog-user-project': self.project,
                 'Content-Type': 'application/json'})
             started = time.monotonic()
             try:
@@ -62,6 +72,9 @@ class Client:
                     return result
             except urllib.error.HTTPError as e:
                 result['error'] = f'HTTP {e.code}: ' + e.read().decode(errors='replace')[:2000]
+                if e.code == 401:
+                    self.refresh(token)
+                    continue
                 if e.code not in RETRY_ON:
                     return result
             except (urllib.error.URLError, TimeoutError) as e:
@@ -89,6 +102,38 @@ def inspect_config(info_types=None, **extra):
             'hotwordRegex': {'pattern': mrn['hotword']}, 'proximity': {'windowBefore': mrn['window']},
             'likelihoodAdjustment': {'fixedLikelihood': 'VERY_LIKELY'}}}]}]
     config.update(extra)
+    return config
+
+
+def tokenize_config():
+    """The plain configuration for tokenizing: only types that do not nest. Names found inside an
+    email or street address are dropped so they are not tokenized twice."""
+    return inspect_config(SETTINGS['tokenize']['info_types'], ruleSet=[{
+        'infoTypes': [{'name': 'PERSON_NAME'}],
+        'rules': [{'exclusionRule': {
+            'excludeInfoTypes': {'infoTypes': [{'name': 'EMAIL_ADDRESS'}, {'name': 'STREET_ADDRESS'}]},
+            'matchingType': 'MATCHING_TYPE_PARTIAL_MATCH'}}]}])
+
+
+def all_pii_config(no_overlaps=False):
+    """The inspectConfig for --all-pii. Tokenizing needs no_overlaps: nested findings would be
+    tokenized twice and could not be reversed."""
+    settings = SETTINGS['all_pii']
+    tiers = settings['tiers']
+    custom = []
+    for detector in settings['custom']:
+        regex = {'pattern': detector['pattern']}
+        if 'group' in detector:
+            regex['groupIndexes'] = [detector['group']]
+        custom.append({'infoType': {'name': detector['name']}, 'likelihood': 'LIKELY', 'regex': regex})
+    keep = {name for tier in tiers for name in tier}
+    config = {'infoTypes': [{'name': n} for n in settings['info_types'] if n in keep], 'customInfoTypes': custom,
+              'minLikelihood': settings['min_likelihood'], 'includeQuote': True,
+              'limits': {'maxFindingsPerRequest': 0}}
+    if no_overlaps:
+        config['ruleSet'] = [{'infoTypes': [{'name': n} for n in tier], 'rules': [{'exclusionRule': {
+            'excludeInfoTypes': {'infoTypes': [{'name': n} for earlier in tiers[:i] for n in earlier]},
+            'matchingType': 'MATCHING_TYPE_PARTIAL_MATCH'}}]} for i, tier in enumerate(tiers) if i]
     return config
 
 

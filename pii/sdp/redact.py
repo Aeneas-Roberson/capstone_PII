@@ -6,13 +6,14 @@ leaked (nothing masked). Masked characters outside any answer-key value count as
 
     python -m pii.sdp.redact output/records/clean/summaries
     python -m pii.sdp.redact output/records/mixed/encounters --limit 50
+    python -m pii.sdp.redact output/records/clean/labs --all-pii
 """
 import argparse
 import difflib
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from pii.sdp.client import (Client, documents, inspect_config, new_run, relative, save_json)
+from pii.sdp.client import (Client, all_pii_config, documents, inspect_config, new_run, relative, save_json)
 
 MASK = '█'
 
@@ -50,11 +51,12 @@ def main():
     parser = argparse.ArgumentParser(description='Redact records with Google SDP and grade the result.')
     parser.add_argument('records', type=Path)
     parser.add_argument('--limit', type=int)
+    parser.add_argument('--all-pii', action='store_true', help='use every detector in [all_pii] of config/sdp.toml')
     args = parser.parse_args()
 
     docs = list(documents(args.records, args.limit))
     client = Client()
-    config = inspect_config()
+    config = all_pii_config() if args.all_pii else inspect_config()
     deidentify = {'infoTypeTransformations': {'transformations': [
         {'primitiveTransformation': {'characterMaskConfig': {'maskingCharacter': MASK}}}]}}
     run = new_run('redact', {'records': relative(args.records), 'documents': len(docs),
@@ -75,6 +77,7 @@ def main():
     for (doc_id, text, keys), result in zip(docs, client.map(send, docs)):
         if not result['ok']:
             failed += 1
+            print(f"{doc_id}: {result['error'][:300]}")
             continue
         graded, masked, other = grade(text, result['response']['item']['value'], keys)
         over += masked
