@@ -18,6 +18,9 @@ browser download and runs in about ten seconds.
 
 All people, clinicians, clinics and the health system (Larkfield Health) are fictional.
 
+The companion study on synthetic hotel documents is in
+[capstone_hotel_PII](https://github.com/Aeneas-Roberson/capstone_hotel_PII).
+
 ## What gets built
 
 | Set | Documents | What it is |
