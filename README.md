@@ -55,9 +55,10 @@ Every personal value in a document is annotated where it appears:
  "occurrence_id": "PHS-PT0001-057", "patient_id": "PT0001"}
 ```
 
-Scored categories are `PERSON_NAME`, `STREET_ADDRESS`, `PHONE_NUMBER`, `EMAIL_ADDRESS`,
-`DATE_OF_BIRTH` and `MEDICAL_RECORD_NUMBER`. Dates, ages, insurance member ids and lab CLIA numbers
-are annotated but not scored. `role` says whose value it is (patient, family, clinician, facility).
+`scored` marks the six categories the per-run scripts below score: `PERSON_NAME`, `STREET_ADDRESS`,
+`PHONE_NUMBER`, `EMAIL_ADDRESS`, `DATE_OF_BIRTH` and `MEDICAL_RECORD_NUMBER`. The full experiment
+(`pii.sdp.experiment`) counts every annotated value except lab CLIA numbers and clinic names, so
+dates, ages and insurance member ids count there too. `role` says whose value it is (patient, family, clinician, facility).
 The build stops if any value in the text is not in the key, or any key does not match the text.
 
 ## How the records are made
@@ -104,6 +105,7 @@ gcloud config set project <your-project>        # or export GOOGLE_CLOUD_PROJECT
 | `python -m pii.sdp.inspect <records>` | Runs `content:inspect` on each document as text, JSON, PDF and scanned PDF, then scores the findings |
 | `python -m pii.sdp.score <run>` | Rescores a saved run without calling the API |
 | `python -m pii.sdp.redact <records>` | Masks every finding with `content:deidentify` and grades each answer-key value as redacted, partial or leaked |
+| `python -m pii.sdp.experiment` | The full experiment: every operation on every format for both sets and both configurations (default and `--all-pii`), scored at the word level with patient-bootstrap intervals; the 30 tuning patients are left out |
 | `python -m pii.sdp.tokenize <records>` | Replaces findings with deterministic tokens, reverses them with `content:reidentify`, and reports which values stayed in the clear and which documents can still be linked |
 
 `<records>` is a set folder such as `output/records/mixed/encounters`, and `--limit N` sends only
