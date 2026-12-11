@@ -105,7 +105,7 @@ gcloud config set project <your-project>        # or export GOOGLE_CLOUD_PROJECT
 | `python -m pii.sdp.inspect <records>` | Runs `content:inspect` on each document as text, JSON, PDF and scanned PDF, then scores the findings |
 | `python -m pii.sdp.score <run>` | Rescores a saved run without calling the API |
 | `python -m pii.sdp.redact <records>` | Masks every finding with `content:deidentify` and grades each answer-key value as redacted, partial or leaked |
-| `python -m pii.sdp.experiment` | The full experiment: every operation on every format for both sets and both configurations (default and `--all-pii`), scored at the word level with patient-bootstrap intervals; the 30 tuning patients are left out |
+| `python -m pii.sdp.experiment` | The full experiment: every operation on every format for both sets and both configurations (`default` and `all_pii`), scored at the word level with patient-bootstrap intervals; the 30 tuning patients are left out |
 | `python -m pii.sdp.tokenize <records>` | Replaces findings with deterministic tokens, reverses them with `content:reidentify`, and reports which values stayed in the clear and which documents can still be linked |
 
 `<records>` is a set folder such as `output/records/mixed/encounters`, and `--limit N` sends only
